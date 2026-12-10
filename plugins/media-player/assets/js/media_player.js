@@ -974,11 +974,47 @@ $(function() {
         media = createMedia(player, false);
         connectMedia();
         if (debugEnabled) {
+            // for a video file: data ahead of the position and decoded frames, to tell a slow network from a slow
+            // decoder, and whether the video is in fullscreen
+            const videoDetails = function() {
+                if (!(element instanceof HTMLVideoElement)) {
+                    return {};
+                }
+                const details = {
+                    bufferedAhead: Math.round(getBufferedAhead(element) * 10) / 10,
+                    readyState: element.readyState,
+                    networkState: element.networkState,
+                    fullscreen: document.fullscreenElement !== null || player.fullscreen.active,
+                    size: element.clientWidth + "x" + element.clientHeight
+                };
+                if (typeof element.getVideoPlaybackQuality === "function") {
+                    const quality = element.getVideoPlaybackQuality();
+                    details.frames = quality.totalVideoFrames;
+                    details.dropped = quality.droppedVideoFrames;
+                }
+                return details;
+            };
             ["play", "playing", "pause", "waiting", "stalled", "ended", "error"].forEach(function(name) {
                 player.on(name, function() {
-                    debug("video " + name);
+                    debug("video " + name, videoDetails());
                 });
             });
+            if (element instanceof HTMLVideoElement) {
+                const current = media;
+                const timer = window.setInterval(function() {
+                    if (media !== current) {
+                        window.clearInterval(timer);
+                    } else if (!element.paused) {
+                        debug("video quality", videoDetails());
+                    }
+                }, 10000);
+                player.on("enterfullscreen", function() {
+                    debug("video fullscreen on", videoDetails());
+                });
+                player.on("exitfullscreen", function() {
+                    debug("video fullscreen off", videoDetails());
+                });
+            }
         }
         if (startTime > 0) {
             player.once("loadedmetadata", function() {

@@ -65,6 +65,13 @@ $(function() {
     let shuffle = readSetting(storageKeys.shuffle, ["0", "1"], "0") === "1";
     // play only the sound of video files, without loading the picture (saves data, no stuttering on weak phones)
     let soundOnlyMode = readSetting(storageKeys.soundOnly, ["0", "1"], "0") === "1";
+    // Phones and tablets pause a video when the page goes to the background, often before the page could react. There
+    // the sound of a video file plays in the audio element and the picture follows it. Desktop browsers go on playing
+    // the sound of a video in the background, so a video file plays in its own video element there: one stream that
+    // needs no synchronisation, which also stays smooth in fullscreen.
+    const isMobileDevice = (navigator.userAgentData !== undefined && navigator.userAgentData.mobile === true)
+        || /Android|iPad|iPhone|iPod|Mobile/i.test(navigator.userAgent)
+        || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     let seeking = false;
     // A-B repeat of the current item: start (A) and end (B) in seconds, null while not set
     let loopStart = null;
@@ -539,6 +546,9 @@ $(function() {
             setLoop: function(value) {
                 player.loop = value;
             },
+            setMuted: function(value) {
+                player.muted = value;
+            },
             on: on,
             isAudio: isElement,
             /**
@@ -557,10 +567,20 @@ $(function() {
                     player.removeAttribute("src");
                     player.load();
                 } else {
+                    const element = player.media;
                     try {
                         player.destroy();
                     } catch (exception) {
                         // the player is removed together with the stage content
+                    }
+                    // Plyr does nothing before it is ready, a video file with sound must not go on playing
+                    if (element instanceof HTMLMediaElement) {
+                        element.pause();
+                        element.querySelectorAll("source").forEach(function(sourceElement) {
+                            sourceElement.remove();
+                        });
+                        element.removeAttribute("src");
+                        element.load();
                     }
                 }
             }
@@ -965,8 +985,9 @@ $(function() {
                 player.currentTime = startTime;
             });
         }
+        const current = media;
         player.on("ready", function() {
-            if (autoplay) {
+            if (autoplay && media === current) {
                 media.play();
             }
         });
@@ -1089,11 +1110,13 @@ $(function() {
         const type = row.dataset.type;
         const source = row.dataset.source;
         const isFile = type === "audio" || type === "video";
-        debug("play item", {next: row.dataset.title, nextType: type, background: background, startTime: startTime, autoplay: autoplay});
+        // on desktops a visible video file plays in its own video element, see isMobileDevice
+        const isFileVideo = type === "video" && !background && !soundOnlyMode && !isMobileDevice;
+        debug("play item", {next: row.dataset.title, nextType: type, background: background, startTime: startTime, autoplay: autoplay, fileVideo: isFileVideo});
 
         // From one audio file to the next the audio element is not stopped and emptied. Otherwise Chrome on
         // Android could refuse to start the next file while the page is in the background.
-        stop(isFile && media !== null && media.isAudio);
+        stop(isFile && !isFileVideo && media !== null && media.isAudio);
         getRows().forEach(function(item) {
             item.classList.remove("admidio-media-player-active", "admidio-media-player-playing");
             const itemIcon = item.querySelector(".admidio-media-player-play-button i");
@@ -1123,7 +1146,21 @@ $(function() {
         updateMediaSession(row);
 
         let previousAudio = null;
-        if (isFile) {
+        if (isFileVideo) {
+            const video = document.createElement("video");
+            video.preload = "auto";
+            video.setAttribute("playsinline", "");
+            const sourceElement = document.createElement("source");
+            sourceElement.src = source;
+            if (row.dataset.mime !== "") {
+                sourceElement.type = row.dataset.mime;
+            }
+            video.appendChild(sourceElement);
+            startVideo(video, startTime, autoplay);
+            media.fileVideo = true;
+            // the mute button in the bar also applies to the video
+            media.setMuted(audio.muted);
+        } else if (isFile) {
             const audioSource = type === "video" ? getSoundUrl(row) : source;
             if (row === nextAudioRow && nextAudio.getAttribute("src") === audioSource && nextAudio.error === null && nextAudio.readyState >= 2) {
                 // the file is loaded in the second element: it becomes the active one, the former element plays
@@ -2170,12 +2207,18 @@ $(function() {
         soundOnlyMode = !soundOnlyMode;
         writeSetting(storageKeys.soundOnly, soundOnlyMode ? "1" : "0");
         showSoundOnlyMode();
-        if (media !== null && media.soundOnly && currentRow !== null) {
+        if (media !== null && media.fileVideo && soundOnlyMode && currentRow !== null) {
+            // the video continues as sound at the same position
+            play(currentRow, media.currentTime(), !media.paused());
+        } else if (media !== null && media.soundOnly && currentRow !== null) {
             if (soundOnlyMode) {
                 // the sound goes on, the picture is removed and not loaded any more
                 hidePicture();
                 stage.replaceChildren();
                 stage.className = "admidio-media-player-stage d-none";
+            } else if (document.visibilityState === "visible" && !isMobileDevice) {
+                // the sound continues as video at the same position
+                play(currentRow, media.currentTime(), !media.paused());
             } else if (document.visibilityState === "visible") {
                 showPicture(currentRow);
             }
@@ -2203,6 +2246,9 @@ $(function() {
         const muted = !audio.muted;
         audio.muted = muted;
         nextAudio.muted = muted;
+        if (media !== null && media.fileVideo) {
+            media.setMuted(muted);
+        }
         muteElement.setAttribute("aria-pressed", muted ? "true" : "false");
         const label = muted ? muteElement.dataset.labelUnmute : muteElement.dataset.labelMute;
         muteElement.title = label;
@@ -2231,7 +2277,8 @@ $(function() {
      * that can be played in the background.
      */
     function continueInBackground() {
-        if (switchingToBackground || media === null || media.isAudio || currentRow === null) {
+        // on desktops a video file goes on playing in the background, see isMobileDevice
+        if (switchingToBackground || media === null || media.isAudio || media.fileVideo || currentRow === null) {
             return;
         }
         switchingToBackground = true;
@@ -2254,6 +2301,11 @@ $(function() {
             continueInBackground();
             preloadNextAudio();
         } else if (document.visibilityState === "visible" && media !== null && media.soundOnly && currentRow !== null && !soundOnlyMode) {
+            if (!isMobileDevice) {
+                // on desktops the video continues in its own video element at the same position
+                play(currentRow, media.currentTime(), !media.paused());
+                return;
+            }
             // the sound goes on, the picture follows it
             if (picture === null) {
                 showPicture(currentRow);

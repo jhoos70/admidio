@@ -27,7 +27,8 @@
             </ol>
         </nav>
 
-        <div id="adm_media_player_playlists_list">
+        <div id="adm_media_player_playlists_list" data-label-share-link="{$l10n->get('SYS_SHARE_LINK')}"
+            data-label-copy-link="{$l10n->get('SYS_COPY_LINK')}" data-label-copied="{$l10n->get('SYS_COPIED_CLIPBOARD')}">
             {if count($playlists) === 0 && count($folders) === 0 && $privateRoot === null}
                 <p>{$l10n->get('PLG_MEDIA_PLAYER_NO_PLAYLISTS')}</p>
             {else}
@@ -54,14 +55,17 @@
                                     </h5>
                                     <div class="mt-auto d-flex justify-content-between align-items-center">
                                         <small class="text-body-secondary">{$l10n->get('PLG_MEDIA_PLAYER_FOLDER_CONTENT', array($folder.folderCount, $folder.playlistCount))}</small>
-                                        {if $folder.editable}
-                                            <div>
+                                        <div>
+                                            {if !$folder.private}
+                                                <a class="admidio-icon-link admidio-media-player-share-link" href="{$folder.url}" data-share-title="{$folder.name|escape:'html'}"><i class="bi bi-link-45deg" data-bs-toggle="tooltip" title="{$l10n->get('SYS_COPY_LINK')}"></i></a>
+                                            {/if}
+                                            {if $folder.editable}
                                                 <a class="admidio-icon-link" href="{$folder.editUrl}"><i class="bi bi-pencil-square" data-bs-toggle="tooltip" title="{$l10n->get('SYS_EDIT')}"></i></a>
                                                 <a class="admidio-icon-link admidio-messagebox" href="javascript:void(0);" data-buttons="yes-no"
                                                     data-message="{$l10n->get('SYS_WANT_DELETE_ENTRY', array($folder.name|escape:'html'))}"
                                                     data-href="callUrlHideElement('mpf_{$folder.uuid}', '{$folder.deleteUrl}', '{$csrfToken}')"><i class="bi bi-trash" data-bs-toggle="tooltip" title="{$l10n->get('SYS_DELETE')}"></i></a>
-                                            </div>
-                                        {/if}
+                                            {/if}
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -83,6 +87,9 @@
                                     <div class="mt-auto d-flex justify-content-between align-items-center">
                                         <small class="text-body-secondary">{$l10n->get('PLG_MEDIA_PLAYER_NUMBER_OF_ITEMS', array($playlist.itemCount))}</small>
                                         <div>
+                                            {if !$playlist.private}
+                                                <a class="admidio-icon-link admidio-media-player-share-link" href="{$playlist.url}" data-share-title="{$playlist.name|escape:'html'}"><i class="bi bi-link-45deg" data-bs-toggle="tooltip" title="{$l10n->get('SYS_COPY_LINK')}"></i></a>
+                                            {/if}
                                             {if $playlist.itemCount > 0}
                                                 <a class="admidio-icon-link" href="{$playlist.zipUrl}"><i class="bi bi-file-earmark-zip" data-bs-toggle="tooltip" title="{$l10n->get('PLG_MEDIA_PLAYER_DOWNLOAD_ZIP')}"></i></a>
                                             {/if}

@@ -175,6 +175,9 @@ class PlaylistsPresenter extends PagePresenter
         $this->smarty->assign('items', $items);
         $this->smarty->assign('isEditor', $isEditor);
         $this->smarty->assign('playlistUrl', $url('playlist'));
+        // only the link of a shared playlist could be shared, a private playlist is only shown to its owner
+        $this->smarty->assign('shareUrl', empty($playlist->getValue('mpl_usr_id_owner')) ? $url('playlist') : '');
+        $this->smarty->assign('playlistName', (string)$playlist->getValue('mpl_name'));
         $this->smarty->assign('itemsUrl', $url('items'));
         $this->smarty->assign('zipUrl', $url('zip'));
         $this->smarty->assign('editUrl', $url('edit'));

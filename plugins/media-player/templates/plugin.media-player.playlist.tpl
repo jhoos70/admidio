@@ -33,6 +33,7 @@
     data-label-marker-error="{$l10n->get('PLG_MEDIA_PLAYER_MARKER_ERROR')}"
     data-label-marker-delete-confirm="{$l10n->get('PLG_MEDIA_PLAYER_MARKER_DELETE_CONFIRM')}"
     data-label-marker-jump="{$l10n->get('PLG_MEDIA_PLAYER_MARKER_JUMP')}"
+    data-label-share-link="{$l10n->get('SYS_SHARE_LINK')}" data-label-copy-link="{$l10n->get('SYS_COPY_LINK')}" data-label-copied="{$l10n->get('SYS_COPIED_CLIPBOARD')}"
     data-label-save="{$l10n->get('SYS_SAVE')}" data-label-cancel="{$l10n->get('PLG_MEDIA_PLAYER_MARKER_CANCEL')}" data-label-edit="{$l10n->get('SYS_EDIT')}" data-label-delete="{$l10n->get('SYS_DELETE')}"
     data-valid-login="{if $validLogin}1{else}0{/if}" data-markers-url="{$markersUrl}" data-marker-save-url="{$markerSaveUrl}" data-marker-delete-url="{$markerDeleteUrl}" data-can-share-markers="{if $canShareMarkers}1{else}0{/if}"
     data-artwork="{$artwork|escape:'html'}"
@@ -60,6 +61,13 @@
                 <button type="button" class="btn btn-link admidio-media-player-toggle admidio-media-player-markers-toggle" aria-pressed="false">
                     <i class="bi bi-flag"></i></button>
             {/if}
+            {if $shareUrl !== ''}
+                {* on phones the head has no room for another icon, there the link is in the menu *}
+                <a id="adm_media_player_share" class="btn btn-link admidio-media-player-toggle admidio-media-player-share-link d-none d-sm-inline-flex" href="{$shareUrl}"
+                    data-share-title="{$playlistName|escape:'html'}" data-bs-toggle="tooltip"
+                    title="{$l10n->get('SYS_COPY_LINK')}" aria-label="{$l10n->get('SYS_COPY_LINK')}">
+                    <i class="bi bi-link-45deg"></i></a>
+            {/if}
             {if $isEditor}
                 <a id="adm_media_player_edit_items" class="btn admidio-media-player-edit-button ms-auto" href="{$itemsUrl}">
                     <i class="bi bi-pencil-square"></i>{$l10n->get('SYS_EDIT')}</a>
@@ -69,6 +77,11 @@
                     title="{$l10n->get('SYS_MORE')}" aria-label="{$l10n->get('SYS_MORE')}">
                     <i class="bi bi-three-dots"></i></button>
                 <ul class="dropdown-menu dropdown-menu-end">
+                    {if $shareUrl !== ''}
+                        <li class="d-sm-none"><a id="menu_item_media_player_share" class="dropdown-item admidio-media-player-share-link" href="{$shareUrl}"
+                            data-share-title="{$playlistName|escape:'html'}">
+                            <i class="bi bi-link-45deg me-2"></i><span>{$l10n->get('SYS_COPY_LINK')}</span></a></li>
+                    {/if}
                     {if count($items) > 0}
                         <li><a id="menu_item_media_player_zip" class="dropdown-item" href="{$zipUrl}">
                             <i class="bi bi-file-earmark-zip me-2"></i>{$l10n->get('PLG_MEDIA_PLAYER_DOWNLOAD_ZIP')}</a></li>

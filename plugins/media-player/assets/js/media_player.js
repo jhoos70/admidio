@@ -2368,3 +2368,86 @@ $(function() {
     showPlayState();
     loadDurations();
 });
+
+// Share the link of a shared playlist or folder with the share dialog of the system. If the browser can't share
+// links, the link is copied to the clipboard and the icon shows that it was copied. Without the functions of
+// Admidio's common_functions.js the action stays a normal link to the playlist or folder.
+$(function() {
+    const links = document.querySelectorAll("a.admidio-media-player-share-link");
+    if (links.length === 0 || typeof shareOrCopyLink !== "function" || typeof canShareLink !== "function") {
+        return;
+    }
+
+    const labelsOf = function(link) {
+        const container = link.closest("[data-label-share-link]");
+        return container ? container.dataset : {};
+    };
+    // the tooltip is at the icon in the tiles and at the button itself in the head of the playlist
+    const tooltipElement = function(link) {
+        return link.querySelector("[data-bs-toggle=\"tooltip\"]") || link;
+    };
+    // the menu is closed after the click, so a link in the menu shows "copied" at the icon of the menu button
+    // (the button itself already has the dropdown instance of Bootstrap and can't get a tooltip)
+    const feedbackElement = function(link) {
+        const dropdown = link.classList.contains("dropdown-item") ? link.closest(".dropdown") : null;
+        return dropdown ? dropdown.querySelector("[data-bs-toggle=\"dropdown\"] i") : tooltipElement(link);
+    };
+    // a tooltip only uses a changed title if it is created again
+    const setTooltip = function(element, title, options) {
+        const tooltip = bootstrap.Tooltip.getInstance(element);
+        if (tooltip) {
+            tooltip.dispose();
+        }
+        element.setAttribute("title", title);
+        return new bootstrap.Tooltip(element, options || {});
+    };
+
+    if (canShareLink()) {
+        links.forEach(function(link) {
+            const label = labelsOf(link).labelShareLink;
+            const text = link.querySelector("span");
+            link.querySelector("i").classList.replace("bi-link-45deg", "bi-share");
+            if (link.hasAttribute("aria-label")) {
+                link.setAttribute("aria-label", label);
+            }
+            if (text) {
+                text.textContent = label;
+            } else {
+                setTooltip(tooltipElement(link), label);
+            }
+        });
+    }
+
+    document.addEventListener("click", function(event) {
+        const link = event.target instanceof Element ? event.target.closest("a.admidio-media-player-share-link") : null;
+        if (!link) {
+            return;
+        }
+        event.preventDefault();
+        const labels = labelsOf(link);
+        shareOrCopyLink(link.href, link.dataset.shareTitle || document.title, labels.labelCopyLink).then(function(result) {
+            if (result !== "copied") {
+                return;
+            }
+            const element = feedbackElement(link);
+            const icon = element.matches("i") ? element : element.querySelector("i");
+            const iconClass = icon.className;
+            const hadTooltip = bootstrap.Tooltip.getInstance(element) !== null;
+            const title = element.getAttribute("data-bs-original-title") || element.getAttribute("title") || "";
+            icon.className = "bi bi-clipboard-check";
+            const copiedTooltip = setTooltip(element, labels.labelCopied, {trigger: "manual"});
+            copiedTooltip.show();
+            setTimeout(function() {
+                copiedTooltip.dispose();
+                icon.className = iconClass;
+                if (hadTooltip) {
+                    setTooltip(element, title);
+                } else if (title !== "") {
+                    element.setAttribute("title", title);
+                } else {
+                    element.removeAttribute("title");
+                }
+            }, 2000);
+        });
+    });
+});
